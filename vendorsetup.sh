@@ -61,6 +61,20 @@ if [ "$1" = "$FDEVICE" -o "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
 
     # Maintainer Stuff
     export OF_MAINTAINER="QCerberusQ"
+
+    # TWRP 12.1 vold cannot read Android 11 (keystore v1) synthetic password keys,
+    # so the PIN is rejected on legacy FBEv1 ROMs. Apply the vold fix once.
+    FOX_TREE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    FOX_VOLD_DIR="$(cd "$FOX_TREE_DIR/../../.." && pwd)/system/vold"
+    FOX_VOLD_PATCH="$FOX_TREE_DIR/patches/system/vold/0001-Decrypt-fallback-to-legacy-keystore-v1-SP-key.patch"
+    if git -C "$FOX_VOLD_DIR" apply --reverse --check "$FOX_VOLD_PATCH" >/dev/null 2>&1; then
+        echo "I: vold legacy keystore patch already applied"
+    elif git -C "$FOX_VOLD_DIR" apply "$FOX_VOLD_PATCH"; then
+        echo "I: vold legacy keystore patch applied"
+    else
+        echo "E: FAILED to apply $FOX_VOLD_PATCH - A11 legacy ROM PIN decryption will not work"
+    fi
+    unset FOX_TREE_DIR FOX_VOLD_DIR FOX_VOLD_PATCH
 else
     if [ -z "$FOX_BUILD_DEVICE" -a -z "$BASH_SOURCE" ]; then
         echo "I: This script requires bash. Not processing the $FDEVICE $(basename $0)"
