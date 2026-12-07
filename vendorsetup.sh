@@ -73,8 +73,27 @@ if [ "$1" = "$FDEVICE" -o "$FOX_BUILD_DEVICE" = "$FDEVICE" ]; then
         echo "I: vold legacy keystore patch applied"
     else
         echo "E: FAILED to apply $FOX_VOLD_PATCH - A11 legacy ROM PIN decryption will not work"
+        # Fail the GitHub Actions build rather than ship a recovery without the fix.
+        if [ "${GITHUB_ACTIONS:-}" = true ]; then
+            exit 1
+        fi
     fi
-    unset FOX_TREE_DIR FOX_VOLD_DIR FOX_VOLD_PATCH
+
+    # Recovery replaces /data with the ROM fstab's lines, which drops inlinecrypt on
+    # Android 10 MIUI. Let merge-fstab.sh keep our fstab on legacy ROMs.
+    FOX_RECOVERY_DIR="$(cd "$FOX_TREE_DIR/../../.." && pwd)/bootable/recovery"
+    FOX_RECOVERY_PATCH="$FOX_TREE_DIR/patches/bootable/recovery/0001-partitionmanager-Skip-additional-fstab-on-request.patch"
+    if git -C "$FOX_RECOVERY_DIR" apply --reverse --check "$FOX_RECOVERY_PATCH" >/dev/null 2>&1; then
+        echo "I: recovery legacy fstab patch already applied"
+    elif git -C "$FOX_RECOVERY_DIR" apply "$FOX_RECOVERY_PATCH"; then
+        echo "I: recovery legacy fstab patch applied"
+    else
+        echo "E: FAILED to apply $FOX_RECOVERY_PATCH - legacy fstab override unavailable"
+        if [ "${GITHUB_ACTIONS:-}" = true ]; then
+            exit 1
+        fi
+    fi
+    unset FOX_TREE_DIR FOX_VOLD_DIR FOX_VOLD_PATCH FOX_RECOVERY_DIR FOX_RECOVERY_PATCH
 else
     if [ -z "$FOX_BUILD_DEVICE" -a -z "$BASH_SOURCE" ]; then
         echo "I: This script requires bash. Not processing the $FDEVICE $(basename $0)"

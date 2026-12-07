@@ -3,10 +3,10 @@
 rom_has_dynamic_partitions() {
     local blk="/dev/block/bootdevice/by-name/system";
 
-    # This runs from "on init", but /dev/block/bootdevice is only symlinked in
-    # "on fs" (init.recovery.qcom.rc:9), which runs later. init creates
-    # /dev/block/by-name/* itself from the partition uevents, so fall back to
-    # that instead of silently taking the legacy branch on a dynamic ROM.
+    # This runs from "on fs" after init.recovery.qcom.rc symlinks /dev/block/bootdevice
+    # and waits up to 5s for its system node. init creates /dev/block/by-name/* itself
+    # from the partition uevents, so fall back to that if the link is missing instead
+    # of silently taking the legacy branch on a dynamic ROM.
     [ -e "$blk" ] || blk="/dev/block/by-name/system";
 
     # Legacy is the safe default: a legacy fstab on a dynamic ROM fails loudly at
@@ -22,8 +22,8 @@ rom_has_dynamic_partitions() {
     # (4096) and is mirrored at 8192. It is mandatory in every valid super partition,
     # unlike the group names an earlier revision grepped for - those vary per ROM
     # (main / qti_dynamic_partitions / raphael_dynamic_partitions) and an ext4 header
-    # can legitimately contain no printable run at all, which misdetected Android 9
-    # MIUI as dynamic. Little-endian the magic is the printable ASCII "gDla", so a
+    # can legitimately contain no printable run at all, which misclassified a legacy
+    # ext4 layout as dynamic. Little-endian the magic is the printable ASCII "gDla", so a
     # plain string compare needs no strings/od/hexdump in the ramdisk, and bs=1 with
     # skip= is a single lseek on a seekable device rather than 4096 reads.
     # Only the primary copy counts: a valid super always has it, while a stale
@@ -64,7 +64,7 @@ process_fstab_files() {
         MAPPER=/dev/block/mapper;
         SYSBLK=/dev/block/bootdevice/by-name/system;
 
-        # Same on-init race as above; keep this block self-contained.
+        # Same by-name fallback as above; keep this block self-contained.
         [ -e "$SYSBLK" ] || SYSBLK="/dev/block/by-name/system";
 
         if [ ! -e "$MAPPER/system" ] && [ -b "$SYSBLK" ]; then
@@ -83,7 +83,15 @@ process_fstab_files() {
         fi
 
         echo >> /system/etc/recovery.fstab;
-        cat /system/etc/recovery-fbev1.fstab >> /system/etc/recovery.fstab;
+
+        # Keep our /data entry: Android 10 MIUI's fstab lists ext4 then f2fs, recovery
+        # keeps only the f2fs line, mounts ext4 /data without inlinecrypt and DE key
+        # setup fails. Checked by patches/bootable/recovery. Mark only after our fstab
+        # was appended, otherwise recovery would be left with no /data entry at all.
+        if cat /system/etc/recovery-fbev1.fstab >> /system/etc/recovery.fstab &&
+            true > /system/etc/skip-additional-fstab; then
+            echo "merge-fstab: legacy ROM - recovery will not read the ROM fstab" > /dev/kmsg;
+        fi
         echo >> /system/etc/twrp.flags;
         cat /system/etc/twrp-legacy.flags >> /system/etc/twrp.flags;
     fi
