@@ -2,7 +2,6 @@
 
 rom_has_dynamic_partitions() {
     local blk="/dev/block/bootdevice/by-name/system";
-    local off;
 
     # This runs from "on init", but /dev/block/bootdevice is only symlinked in
     # "on fs" (init.recovery.qcom.rc:9), which runs later. init creates
@@ -27,15 +26,15 @@ rom_has_dynamic_partitions() {
     # MIUI as dynamic. Little-endian the magic is the printable ASCII "gDla", so a
     # plain string compare needs no strings/od/hexdump in the ramdisk, and bs=1 with
     # skip= is a single lseek on a seekable device rather than 4096 reads.
-    for off in 4096 8192; do
-        if [ "$(dd if="$blk" bs=1 skip="$off" count=4 2>/dev/null)" = "gDla" ]; then
-            echo "merge-fstab: liblp geometry magic at $off - dynamic/FBEv2" > /dev/kmsg;
-            echo "1";
-            return;
-        fi
-    done
+    # Only the primary copy counts: a valid super always has it, while a stale
+    # backup at 8192 can survive under a freshly flashed legacy ext4.
+    if [ "$(dd if="$blk" bs=1 skip=4096 count=4 2>/dev/null)" = "gDla" ]; then
+        echo "merge-fstab: liblp geometry magic at 4096 - dynamic/FBEv2" > /dev/kmsg;
+        echo "1";
+        return;
+    fi
 
-    echo "merge-fstab: no liblp geometry at 4096/8192 - legacy/FBEv1" > /dev/kmsg;
+    echo "merge-fstab: no liblp geometry at 4096 - legacy/FBEv1" > /dev/kmsg;
     echo "0";
 }
 
