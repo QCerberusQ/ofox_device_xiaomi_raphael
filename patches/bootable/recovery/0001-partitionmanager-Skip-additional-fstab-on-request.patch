@@ -1,0 +1,29 @@
+From: OrangeFox raphael device tree
+Subject: [PATCH] partitionmanager: Skip the additional fstab on request
+
+While reading the ROM's vendor fstab, every /data line deletes the /data
+partition built so far. MIUI V12.0.6.0.QFKCNXM (Android 10) lists /data
+twice (ext4, then f2fs), so only the f2fs line survives. ext4 rejects its
+options, Mount() retries with none and /data is mounted without
+inlinecrypt. vold then rejects a user DE key's version file, the DE keys
+never install and no PIN prompt is shown.
+
+Let the device keep its own fstab by creating /etc/skip-additional-fstab
+before recovery starts. Without the marker nothing changes.
+
+--- a/partitionmanager.cpp
++++ b/partitionmanager.cpp
+@@ -419,7 +419,12 @@
+ 
+ #ifndef TW_SKIP_ADDITIONAL_FSTAB
+ 		// Now Fetch the additional fstab
+-		if (TWFunc::Find_Fstab(Fstab_Filename)) {
++		// The device can keep its own /data entry (legacy ROMs whose fstab would
++		// drop inlinecrypt) by creating this marker before recovery starts.
++		if (TWFunc::Path_Exists("/etc/skip-additional-fstab")) {
++			LOGINFO("Skipping additional fstab: /etc/skip-additional-fstab is present\n");
++			property_set("fstab.additional", "0");
++		} else if (TWFunc::Find_Fstab(Fstab_Filename)) {
+ 			LOGINFO("Fstab: %s\n", Fstab_Filename.c_str());
+ 			TWFunc::copy_file(Fstab_Filename, additional_fstab, 0600, false);
+ 			Fstab_Filename = additional_fstab;
