@@ -41,4 +41,4 @@
 /vbmeta_image   emmc    /dev/block/bootdevice/by-name/vbmeta                   	flags=display="Vbmeta (Image)";backup=1;flashimg=1
 
 # Removable storage
-/usb_otg        auto    /dev/block/sdg1             /dev/block/sdg              flags=display="USB Storage";removable;storage;wipeingui
+/usb_otg        auto    /dev/block/sdg1             /dev/block/sdg              flags=fsflags=utf8;display="USB-Storage";storage;wipeingui;removable
