@@ -11,9 +11,12 @@ never install and no PIN prompt is shown.
 Let the device keep its own fstab by creating /etc/skip-additional-fstab
 before recovery starts. Without the marker nothing changes.
 
+Some legacy ROMs (Nusantara 13) also use metadata encryption. Take only
+the key directory from their fstab, otherwise /data is never decrypted.
+
 --- a/partitionmanager.cpp
 +++ b/partitionmanager.cpp
-@@ -419,7 +419,12 @@
+@@ -419,7 +419,23 @@
  
  #ifndef TW_SKIP_ADDITIONAL_FSTAB
  		// Now Fetch the additional fstab
@@ -23,6 +26,17 @@ before recovery starts. Without the marker nothing changes.
 +		if (TWFunc::Path_Exists("/etc/skip-additional-fstab")) {
 +			LOGINFO("Skipping additional fstab: /etc/skip-additional-fstab is present\n");
 +			property_set("fstab.additional", "0");
++			// Metadata encryption still needs the ROM's key directory, and vold
++			// reads it from additional_fstab.
++			Fstab rom_fstab;
++			if (data && TWFunc::Find_Fstab(Fstab_Filename) && android::fs_mgr::ReadFstabFromFile(Fstab_Filename, &rom_fstab)) {
++				FstabEntry* rom_data = android::fs_mgr::GetEntryForMountPoint(&rom_fstab, "/data");
++				if (rom_data && !rom_data->metadata_key_dir.empty()) {
++					TWFunc::copy_file(Fstab_Filename, additional_fstab, 0600, false);
++					data->Key_Directory = rom_data->metadata_key_dir;
++					LOGINFO("Using the ROM's Key_Directory: %s\n", data->Key_Directory.c_str());
++				}
++			}
 +		} else if (TWFunc::Find_Fstab(Fstab_Filename)) {
  			LOGINFO("Fstab: %s\n", Fstab_Filename.c_str());
  			TWFunc::copy_file(Fstab_Filename, additional_fstab, 0600, false);
