@@ -1,0 +1,18 @@
+From: raphael device tree
+Subject: [PATCH] twinstall: Run runatboot.sh after each zip
+
+runatboot.sh sets ro.boot.dynamic_partitions from the real partition
+layout, but TWRP only runs it at startup. A zip can change the layout
+(converter -> ROM -> GApps in one session), and MindTheGapps would then
+still see the old value and fail to mount system.
+
+--- a/twrpinstall/twinstall.cpp
++++ b/twrpinstall/twinstall.cpp
+@@ -370,5 +370,7 @@ int TWinstall_zip(const char* path, int* wipe_cache, bool check_for_digest) {
+ 	} else {
+ 		LOGINFO("Install took %i second(s).\n", total_time);
+ 	}
++	// A zip can change the layout (legacy <-> dynamic) before the next one is flashed.
++	TWFunc::Exec_Cmd("/system/bin/runatboot.sh");
+ 	return ret_val;
+ }

@@ -36,4 +36,18 @@ else
         exit 1
     fi
 fi
-unset RAPHAEL_TREE_DIR RAPHAEL_TOP RAPHAEL_VOLD_DIR RAPHAEL_VOLD_PATCH RAPHAEL_RECOVERY_DIR RAPHAEL_RECOVERY_PATCH
+
+# A zip can switch between legacy and dynamic partitions. Run runatboot.sh after each
+# zip, so GApps flashed next in the same session see the real layout.
+RAPHAEL_INSTALL_PATCH="$RAPHAEL_TREE_DIR/patches/bootable/recovery/0002-twinstall-Run-runatboot.sh-after-each-zip.patch"
+if git -C "$RAPHAEL_RECOVERY_DIR" apply --reverse --check "$RAPHAEL_INSTALL_PATCH" >/dev/null 2>&1; then
+    echo "I: recovery runatboot patch already applied"
+elif git -C "$RAPHAEL_RECOVERY_DIR" apply "$RAPHAEL_INSTALL_PATCH"; then
+    echo "I: recovery runatboot patch applied"
+else
+    echo "E: FAILED to apply $RAPHAEL_INSTALL_PATCH - GApps may fail after a layout change"
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then
+        exit 1
+    fi
+fi
+unset RAPHAEL_TREE_DIR RAPHAEL_TOP RAPHAEL_VOLD_DIR RAPHAEL_VOLD_PATCH RAPHAEL_RECOVERY_DIR RAPHAEL_RECOVERY_PATCH RAPHAEL_INSTALL_PATCH
