@@ -22,4 +22,4 @@ on boot
     setprop sys.usb.config adb
     # Raise the CPU clocks while touching/scrolling, the GUI is drawn by the CPU
     write /sys/module/cpu_boost/parameters/input_boost_ms 1500
-    write /sys/module/cpu_boost/parameters/input_boost_freq "0:1785600 4:1612800 7:1612800"
+    write /sys/module/cpu_boost/parameters/input_boost_freq "0:1785600 4:2419200 7:2841600"
